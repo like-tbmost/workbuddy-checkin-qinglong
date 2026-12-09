@@ -1,0 +1,9 @@
+{
+  "_说明": "复制本文件为 checkin-rt.json 并填入自己的令牌。令牌等同账号钥匙，请勿分享。建议 0600 权限。",
+  "rt": "YOUR_REFRESH_TOKEN_HERE",
+  "at": "YOUR_ACCESS_TOKEN_HERE",
+  "at_exp": 0,
+  "at_synced_at": 0,
+  "at_domain": "https://copilot.tencent.com",
+  "v": 1
+}

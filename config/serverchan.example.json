@@ -1,0 +1,4 @@
+{
+  "_说明": "Server 酱 Turbo 的 sendkey。也可不建此文件，改用环境变量 SERVERCHAN_SENDKEY（推荐，青龙里更安全）。",
+  "sendkey": "YOUR_SERVERCHAN_SENDKEY_HERE"
+}

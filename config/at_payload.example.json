@@ -1,0 +1,6 @@
+{
+  "_说明": "本机导出最新 accessToken 后上传成的文件；由 at_sync_deploy.sh 合并进 checkin-rt.json。at_exp 为 Unix 秒级时间戳。",
+  "at": "YOUR_ACCESS_TOKEN_HERE",
+  "at_exp": 0,
+  "domain": "https://copilot.tencent.com"
+}

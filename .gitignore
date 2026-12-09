@@ -1,0 +1,20 @@
+# 敏感凭据：绝不提交（令牌等同账号钥匙）
+checkin-rt.json
+checkin-cred.json
+serverchan.json
+at_payload.json
+notify_config.json
+config.json
+*.token
+*.bak.*
+
+# 示例文件例外（占位符，可入库）
+!config/*.example.json
+
+# Python 运行产物
+__pycache__/
+*.py[cod]
+
+# 系统文件
+.DS_Store
+Thumbs.db

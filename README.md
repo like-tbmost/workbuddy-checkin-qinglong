@@ -2,23 +2,36 @@
 
 > WorkBuddy「Buddy 加油站」**每日签到 + 派猫猫旅行 + 活跃上报**的青龙面板定时任务集合。
 > 由 **[@like-tbmost](https://github.com/like-tbmost)** 整理，专注青龙部署与分享。
->
-> 本仓库包含两个任务：
-> 1. **签到主任务** —— 对应青龙任务 `WorkBuddy加油站 签到+派猫猫旅行`
-> 2. **accessToken 同步任务** —— 对应青龙任务 `_WB_at_sync_deploy`（可选，用于绕开 refresh token 轮换冲突）
+
+一套包含：**青龙端签到任务** + **本机 token 自动同步工具**。照着本文「快速开始」做一遍即可每天自动签到。
 
 ---
 
-## ⚠️ 安全说明（务必先读）
+## ⚠️ 先看这三句（新手必读）
 
-- 本仓库**不含任何令牌、账号、密码**。所有敏感信息都以**环境变量**或**本地凭据文件**提供，脚本只读取、从不打印。
-- `config/` 目录下的 `*.example.json` 只是**占位示例**，值为 `YOUR_xxx_HERE`，需复制改名后填入自己的真实值。
-- **令牌等同账号钥匙**：`refresh_token` / `accessToken` 泄露会导致账号被盗用，请勿把填好的凭据文件上传到任何地方。
-- 凭据文件建议 `0600` 权限；已通过 `.gitignore` 屏蔽，正常情况下不会被 git 追踪。
+1. **青龙容器里抓不到 token**。青龙一般跑在服务器 / NAS / Docker 上，没有 WorkBuddy 桌面客户端；令牌的解密密钥只驻留在客户端进程内存里。所以「抓 token」必须在你**装了客户端的本机**做，再推给青龙。
+2. **不需要把 WorkBuddy 账号密码交给任何脚本**。令牌只在你本机和**你自己的**青龙之间流转，脚本不打印令牌明文。
+3. **令牌等同账号钥匙**。`refresh_token` / `accessToken` 泄露会被盗号，填好的凭据文件不要外传、不要提交到 Git。
 
 ---
 
-## 一、它是做什么的
+## 一、这套方案怎么工作（30 秒看懂）
+
+```mermaid
+graph LR
+    A["本机 WorkBuddy 客户端<br/>（已登录）"] -->|"export_at.py 解密"| B["at_payload.json"]
+    B -->|"推送到你自己的青龙"| C["青龙凭据文件<br/>checkin-rt.json"]
+    C --> D["签到主任务<br/>签到 + 旅行 + 活跃"]
+    D --> E["结果推送 Server 酱"]
+```
+
+三个角色各司其职：
+
+| 角色 | 在哪运行 | 作用 |
+| --- | --- | --- |
+| `local/export_at.py` | **你的本机**（Windows / macOS / Linux） | 解密客户端登录态取出 accessToken，推送到你的青龙 |
+| `_WB_at_sync_deploy` | 青龙（由本机工具自动创建维护） | 把收到的 at 合并进凭据文件 |
+| `checkin.sh` 签到主任务 | 青龙 | 每天用 at 直连执行签到 / 旅行 / 活跃上报 |
 
 每天定时执行四件事（顺序固定）：
 
@@ -29,25 +42,33 @@
 | 3 | 旅行·派出 | `POST /activity/growth/buddy/travel/depart`（每天有新派遣机会时派出） |
 | 4 | 活跃上报 | `POST /v2/report`（`chat_request_send` 事件，点亮「连续登录」日历） |
 
-此外还有一个**令牌守卫**前置闸门：每天先自检登录令牌，若已失效或临期，推送一条**明确可操作**的告警（而不是笼统的「签到失败」），帮你第一时间发现断签根因。
-
-结果（签到 + 旅行 + 活跃上报）统一推送到 **Server 酱（ServerChan Turbo）**。
+另有一个**令牌守卫**前置闸门：每天先自检登录令牌，失效或临期时推送一条明确可操作的告警，帮你第一时间发现断签根因。
 
 ---
 
-## 二、青龙面板部署
+## 二、快速开始：照着做（核心）
 
-### 1. 导入脚本
+### 第 0 步：准备三样东西
 
-青龙面板 → **脚本管理 → 新建仓库**，填入本仓库地址；或在脚本目录新建文件夹并上传全部文件。
+- ✅ 一个能登录的**青龙面板**（记好地址、账号、密码）
+- ✅ 本机装了 **WorkBuddy 桌面客户端并已登录**（签到账号就是这个客户端的账号）
+- ✅ 本机有 **Python 3.8+**（`python3 --version` 或 Windows 上 `py -3 --version` 能出版本号即可，无需 pip 装包）
 
-假设导入后目录为 `/ql/data/scripts/workbuddy-checkin-qinglong/`：
+### 第 1 步：青龙导入脚本仓库
+
+青龙面板 → **脚本管理 → 新建仓库**，填本仓库地址：
+
+```
+https://github.com/like-tbmost/workbuddy-checkin-qinglong.git
+```
+
+导入后目录应为 `/ql/data/scripts/workbuddy-checkin-qinglong/`（若青龙给的目录名不同，记住实际路径，后面要用）：
 
 ```
 /ql/data/scripts/workbuddy-checkin-qinglong/
 ├── README.md
 ├── checkin.sh                        # 签到主任务的青龙命令入口
-├── at_sync_deploy.sh                 # at 同步任务的青龙命令入口（可选）
+├── at_sync_deploy.sh                 # at 同步任务的青龙命令入口（手动导出方式才用）
 ├── config/
 │   ├── checkin-rt.example.json       # 长效令牌凭据占位示例
 │   ├── at_payload.example.json       # accessToken 上传占位示例
@@ -57,65 +78,110 @@
 │   └── .env.example                  # 青龙地址/账号/密码等变量占位示例
 └── scripts/
     ├── wbd_score_daily.sh            # 签到主流程（自身目录定位）
-    ├── buddy_station.py              # 签到/旅行核心技能
+    ├── buddy_station.py              # 签到/旅行核心技能（含解密）
     ├── wbd_token_guard.py            # 令牌自检守卫
     ├── wbd_activity_report.py        # 活跃上报
     ├── wbd_push.py                   # Server 酱推送
     ├── at_sync.py                    # accessToken 合并器
-    ├── rt_auth.py                    # 长效令牌通道（通道 C）
-    ├── web_auth.py                   # 网页授权通道（通道 B）
+    ├── rt_auth.py                    # 长效令牌通道
+    ├── web_auth.py                   # 网页授权通道
     ├── push_notify.py                # 多渠道推送
     └── push_message.py               # 推送底层实现
 ```
 
 脚本一律以**自身所在目录**为根目录，放在任意子目录都能运行。
 
-### 2. 配置凭据（环境变量 + 占位符）
+### 第 2 步：青龙配推送（可选但推荐）
 
-本项目**不使用硬编码凭据**，全部通过环境变量或本地文件提供。推荐用青龙的「环境变量」配置（避免在文件里写明文）：
+青龙面板 → **环境变量**，新增：
 
-| 环境变量 | 是否必填 | 说明 |
+| 名称 | 值 | 说明 |
 | --- | --- | --- |
-| `WORKBUDDY_RT_FILE` | 否 | 凭据文件路径，默认 `~/.workbuddy/checkin-rt.json`。若你用青龙环境变量注入令牌，可指向自定义路径 |
-| `WORKBUDDY_AT_PAYLOAD` | 仅 at 同步任务必填 | 本机上传的 `at_payload.json` 绝对路径 |
-| `SERVERCHAN_SENDKEY` | 推荐 | Server 酱 Turbo 的 sendkey（推送结果和告警用） |
-| `WORKBUDDY_SCORE_PUSH_CONFIG` | 否 | 多渠道推送配置路径，默认 `~/.workbuddy/workbuddy-push-message/config.json` |
+| `SERVERCHAN_SENDKEY` | 你的 Server 酱 Turbo sendkey | 推送签到结果和令牌告警；不填也能签到，只是没推送 |
 
-**凭据文件**（二选一）：
-
-- **方式 A（推荐，环境变量）**：在青龙「环境变量」里添加各项，脚本优先读环境变量。
-- **方式 B（本地文件）**：复制占位示例并填入真实值：
-  ```sh
-  cd /ql/data/scripts/workbuddy-checkin-qinglong/config
-  cp checkin-rt.example.json ~/.workbuddy/checkin-rt.json
-  # 编辑 ~/.workbuddy/checkin-rt.json，把 YOUR_xxx_HERE 换成自己的令牌
-  chmod 600 ~/.workbuddy/checkin-rt.json
-  ```
-  `checkin-rt.json` 字段说明见下方「三、令牌从哪来」。
-
-> Server 酱 sendkey 也可放同目录 `serverchan.json`（见 `config/serverchan.example.json`），但青龙里更推荐用 `SERVERCHAN_SENDKEY` 环境变量。
-
-### 3. 新建定时任务
+### 第 3 步：青龙建「签到主任务」
 
 青龙面板 → **定时任务 → 新建任务**：
 
-**任务一：签到主任务**
 - **名称**：`WorkBuddy加油站 签到+派猫猫旅行`
-- **命令**：
+- **命令**（路径按你第 1 步的实际目录调整）：
   ```sh
   sh /ql/data/scripts/workbuddy-checkin-qinglong/checkin.sh
   ```
 - **定时规则**：`0 30 9 * * *`（每天 09:30）
 
-**任务二：accessToken 同步（可选，见「四、at 同步任务」）**
-- **名称**：`_WB_at_sync_deploy`
-- **命令**：
-  ```sh
-  sh /ql/data/scripts/workbuddy-checkin-qinglong/at_sync_deploy.sh
-  ```
-- **定时规则**：手动触发型（如 `0 0 1 1 *`），由本机推送新 at 后再运行
+> 这时先**不要**手动运行它——还没有令牌，会报凭据缺失。先把第 4、5 步做完再回来跑。
 
-先手动运行一次任务一，日志里应看到：
+> **不用**手动建 at 同步任务。第 5 步的本机工具会自动创建并维护名为 `_WB_at_sync_deploy` 的青龙任务。
+
+### 第 4 步：本机配置你自己的青龙信息
+
+把仓库克隆（或下载）到本机，进入 `local/` 目录，把 `.env.example` 复制为 `.env` 并填入**你自己的**信息：
+
+```sh
+git clone https://github.com/like-tbmost/workbuddy-checkin-qinglong.git
+cd workbuddy-checkin-qinglong/local
+cp .env.example .env
+```
+
+编辑 `.env`：
+
+```ini
+QL_URL=http://192.168.1.10:5700          # 你的青龙地址
+QL_USER=your_qinglong_username           # 你的青龙账号
+QL_PASS=your_qinglong_password           # 你的青龙密码
+QL_SCRIPTS_DIR=/ql/data/scripts/workbuddy-checkin-qinglong/scripts
+```
+
+| 变量 | 是否必填 | 说明 |
+| --- | --- | --- |
+| `QL_URL` | 自动推送必填 | 你的青龙地址，如 `http://192.168.1.10:5700` |
+| `QL_USER` | 自动推送必填 | 你的青龙账号 |
+| `QL_PASS` | 自动推送必填 | 你的青龙密码 |
+| `QL_SCRIPTS_DIR` | 否 | 青龙上本仓库 `scripts` 目录，默认 `/ql/data/scripts/workbuddy-checkin-qinglong/scripts`；目录名不同就改这里 |
+| `QL_DEPLOY_CRON_NAME` | 否 | 部署用临时任务名，默认 `_WB_at_sync_deploy` |
+| `WORKBUDDY_PAYLOAD_OUT` | 否 | 本机 payload 落点，默认脚本同目录 |
+
+> 青龙账号密码只从环境变量读取，脚本不写入任何文件。`.env` 已被 `.gitignore` 屏蔽，不会上传。
+> 若不想把青龙密码写进文件，也可设成系统环境变量，效果一样。
+
+### 第 5 步：本机验证并跑一次
+
+确认 WorkBuddy 客户端**处于登录状态**，在仓库根目录执行：
+
+```bash
+# 先检查：只看令牌剩余天数，不推送、不写文件
+python3 local/export_at.py --check
+
+# 看到「accessToken 有效，剩余 xx 天」后，正式全自动推送
+python3 local/export_at.py
+```
+
+Windows 若 `python3` 不可用，换成 `py -3` 或 `python`。
+
+全自动模式会：解密本机 at → 上传 payload → 自动建/更新青龙的 `_WB_at_sync_deploy` 任务 → 触发合并。日志 `local/export_at.log` 只记录状态和剩余天数，不含令牌明文。
+
+看到 `青龙凭据同步成功` 就说明令牌已经进青龙了。
+
+### 第 6 步：本机设为每天定时
+
+at 有效期约 28 天，建议每天同步一次（滚动续期）。
+
+- **Windows · 任务计划程序**：新建基本任务，每天触发，操作「启动程序」：
+  - 程序：你的 `python.exe` 路径
+  - 参数：`C:\path\to\workbuddy-checkin-qinglong\local\export_at.py`
+  - 起始目录：`C:\path\to\workbuddy-checkin-qinglong`
+  - 环境变量用系统环境变量配置 `QL_URL` / `QL_USER` / `QL_PASS`（脚本同目录的 `.env` 也可被读取）
+- **Linux / macOS · cron**：
+  ```sh
+  15 9 * * * cd /path/to/workbuddy-checkin-qinglong && \
+    python3 local/export_at.py >> local/export_at.log 2>&1
+  ```
+  （变量写在 `.env` 里即可，不必挂在命令行）
+
+### 第 7 步：回青龙手动跑一次签到，验收
+
+回到青龙，手动运行一次第 3 步建的签到主任务，日志里应看到：
 
 ```
 [env] 解释器: python3 ...
@@ -128,31 +194,34 @@
 [RESULT] 签到成功
 ```
 
+**验收清单**：
+
+- [ ] 第 5 步 `--check` 显示令牌有效、剩余约 28 天
+- [ ] 第 5 步全自动推送显示「青龙凭据同步成功」
+- [ ] 第 7 步签到日志 `[RESULT] 签到成功`、守卫退出码 0
+- [ ] （配了 Server 酱）手机收到推送
+
+以上全绿，之后每天 09:15 本机推令牌 + 09:30 青龙签到，全自动运行。
+
 ---
 
-## 三、令牌从哪来（关键）
+## 三、令牌通道说明（遇到问题时再看）
 
-签到接口需要一个有效的 **accessToken（at）**。本项目支持三条通道，任选其一即可：
+签到接口需要一个有效的 **accessToken（at）**。本项目支持三条通道，**按「快速开始」做时会自动使用通道 C+**，下面只是原理说明：
 
-### 通道 C：长效令牌（推荐，最省心）
+### 通道 C：长效令牌
 
-在 `checkin-rt.json` 里填 `refresh_token`（字段 `rt`）。脚本会用它向官方网关换取 accessToken，并自动续期，长期不依赖客户端登录状态。
+在 `checkin-rt.json` 里填 `refresh_token`（字段 `rt`），脚本用它换 at 并自动续期。
 
 ```json
-{
-  "rt": "YOUR_REFRESH_TOKEN_HERE"
-}
+{ "rt": "YOUR_REFRESH_TOKEN_HERE" }
 ```
 
-获取方式：本机运行过签到技能时，用 `scripts/rt_auth.py --export-rt --save` 从已登录的客户端导出；或在客户端登录态里找到 refresh token 后手动填入。
+获取：`scripts/rt_auth.py --export-rt --save` 从已登录客户端导出。
 
-### 通道 C+：缓存 accessToken（推荐，绕开轮换冲突）
+### 通道 C+：缓存 accessToken（本方案默认）
 
-refresh token 是**轮换式**的——客户端每次后台刷新都会作废旧 token，导致青龙里的旧 rt 报 `code=12153`。若你遇到这个错误，改用缓存 at 直连：
-
-- `checkin-rt.json` 里同时填 `at` 和 `at_exp`（Unix 秒级时间戳）；
-- 脚本优先用未过期的 at 直连，彻底绕开 refresh token 轮换；
-- at 有效期约 28 天，过期前用「四、at 同步任务」更新即可。
+refresh token 是**轮换式**的——客户端每次后台刷新都会作废旧 token，导致青龙里的旧 rt 报 `code=12153`。改用缓存 at 直连可彻底绕开：
 
 ```json
 {
@@ -163,20 +232,21 @@ refresh token 是**轮换式**的——客户端每次后台刷新都会作废�
 }
 ```
 
-### 通道 B：网页授权（macOS 等无本地登录态场景）
+`local/export_at.py` 每天把最新 at 合并进来，就是这条通道。
 
-用 `scripts/web_auth.py --setup-code` 等命令，把浏览器里生成的授权码录入到 `~/.workbuddy/checkin-cred.json`。详见 `python3 scripts/web_auth.py --help`。
+### 通道 B：网页授权（无本地登录态场景）
+
+`scripts/web_auth.py --setup-code` 等命令，把浏览器授权码录入 `~/.workbuddy/checkin-cred.json`。详见 `python3 scripts/web_auth.py --help`。
 
 ---
 
-## 四、at 同步任务（可选，绕开 refresh token 轮换）
+## 四、at 同步任务细节
 
-当 refresh token 因客户端重登而轮换失效时，用本任务把本机导出的最新 accessToken 推送到青龙并合并进凭据文件。
+本机工具已自动完成上传与合并，本节供手动方式参考。
 
-**工作流**：
-1. 本机定时解密客户端登录态，导出最新 at 成 `at_payload.json` 并上传到青龙——推荐直接用「五、本机自动同步 token」的 `local/export_at.py` 全自动完成（它会自动上传并触发下方合并任务）；
-2. 青龙任务设置环境变量 `WORKBUDDY_AT_PAYLOAD` 指向该文件；
-3. 运行 `at_sync_deploy.sh`，它会调用 `at_sync.py` 把 `at`/`at_exp` 合并进 `checkin-rt.json`（保留 rt 兜底，绝不打印令牌）。
+1. 本机解密客户端登录态导出 `at_payload.json` 并上传到青龙；
+2. 青龙任务设环境变量 `WORKBUDDY_AT_PAYLOAD` 指向该文件；
+3. 运行 `at_sync_deploy.sh`，它调用 `at_sync.py` 把 `at`/`at_exp` 合并进 `checkin-rt.json`（保留 rt 兜底，绝不打印令牌）。
 
 payload 格式见 `config/at_payload.example.json`：
 
@@ -192,81 +262,56 @@ payload 格式见 `config/at_payload.example.json`：
 
 ---
 
-## 五、本机自动同步 token（推荐，最接近全自动体验）
+## 五、本机工具高级用法
 
-### 为什么青龙面板不能自己抓 token
-
-青龙一般跑在服务器 / NAS / Docker 里，上面**没有 WorkBuddy 桌面客户端**。而 accessToken 藏在
-「运行中的客户端登录态」里——5.6.2+ 起加密密钥（`atRestSecretKey`）只驻留在客户端进程内存中，
-必须在**装了客户端的本机**上才能解出来。所以抓 token 这一步只能在本机做，再推给你的青龙。
-
-`local/export_at.py` 就是干这件事的：它在本机解密出 at，通过青龙 API 推送到你自己的面板，
-再触发青龙端的合并任务。解密直接复用仓库自带的 `scripts/buddy_station.py`（支持 Windows
-DPAPI / macOS Keychain / CDP / 进程内存扫描，`workbuddy` / `codebuddy` 进程名自动发现）。
-
-### 1. 配置你自己的青龙信息
-
-复制 `local/.env.example` 为 `.env` 并填入**你自己的**信息，或直接设成系统环境变量：
-
-| 变量 | 是否必填 | 说明 |
-| --- | --- | --- |
-| `QL_URL` | 自动推送必填 | 你的青龙地址，如 `http://192.168.1.10:5700` |
-| `QL_USER` | 自动推送必填 | 你的青龙账号 |
-| `QL_PASS` | 自动推送必填 | 你的青龙密码 |
-| `QL_SCRIPTS_DIR` | 否 | 青龙上本仓库 `scripts` 目录，默认 `/ql/data/scripts/workbuddy-checkin-qinglong/scripts` |
-| `QL_DEPLOY_CRON_NAME` | 否 | 部署用临时任务名，默认 `_WB_at_sync_deploy` |
-| `WORKBUDDY_PAYLOAD_OUT` | 否 | 本机 payload 落点，默认脚本同目录 |
-
-> 青龙账号密码只从环境变量读取，脚本不写入任何文件、不打印令牌明文。`.env` 已被 `.gitignore` 屏蔽。
-
-### 2. 三种运行方式
-
-在本机客户端**保持登录**的状态下：
+在WorkBuddy 客户端保持登录的前提下：
 
 ```bash
 # 全自动：解密 at -> 推送你的青龙 -> 触发合并（推荐）
 python3 local/export_at.py
 
-# 只检查本机令牌有效性（不推送、不写文件，先看剩余天数）
+# 只检查本机令牌有效性（不推送、不写文件）
 python3 local/export_at.py --check
 
-# 只导出 payload 到本地，手动上传到青龙（不想把青龙密码交给脚本时用）
+# 只导出 payload 到本地，手动上传到青龙
+# （不想把青龙密码交给脚本时用，配合第四章手动流程）
 python3 local/export_at.py --payload-only
 ```
 
-Windows 若 `python3` 不可用，换成 `py -3` 或 `python`。
+解密直接复用仓库自带的 `scripts/buddy_station.py`（Windows DPAPI / macOS Keychain / CDP / 进程内存扫描，`workbuddy` / `codebuddy` 进程名自动发现），客户端升级改进程名也能自动识别。
 
-### 3. 设为每天定时运行
+青龙端其他环境变量：
 
-at 有效期约 28 天，建议每天同步一次（滚动续期）。
-
-- **Windows · 任务计划程序**：新建基本任务，每天触发，操作为「启动程序」：
-  - 程序：`python.exe`（你的 Python 路径）
-  - 参数：`C:\path\to\workbuddy-checkin-qinglong\local\export_at.py`
-  - 起始目录：`C:\path\to\workbuddy-checkin-qinglong`
-  - 环境变量在任务里或用系统环境变量配置 `QL_URL` / `QL_USER` / `QL_PASS`
-- **Linux / macOS · cron**：
-  ```sh
-  15 9 * * * cd /path/to/workbuddy-checkin-qinglong && \
-    QL_URL=http://your_host:5700 QL_USER=your_user QL_PASS=your_pass \
-    python3 local/export_at.py >> local/export_at.log 2>&1
-  ```
-
-然后青龙端「四、at 同步任务」会在 payload 更新后把 at 合并进凭据文件。
-日志 `local/export_at.log` 只记录状态和剩余天数，不含令牌明文。
+| 变量 | 是否必填 | 说明 |
+| --- | --- | --- |
+| `WORKBUDDY_RT_FILE` | 否 | 凭据文件路径，默认 `~/.workbuddy/checkin-rt.json` |
+| `WORKBUDDY_AT_PAYLOAD` | 仅手动 at 同步必填 | 本机上传的 `at_payload.json` 绝对路径 |
+| `WORKBUDDY_SCORE_PUSH_CONFIG` | 否 | 多渠道推送配置路径，默认 `~/.workbuddy/workbuddy-push-message/config.json` |
 
 ---
 
-## 六、本地运行
+## 六、常见问题 FAQ
 
-环境：**Python 3.8+**，仅用标准库。
+**Q1：签到报 `code=12153 refresh token revoked`？**
+refresh token 被客户端后台刷新轮换作废了。按「快速开始」用 `local/export_at.py` 走通道 C+ 缓存 at 直连即可绕开。
 
-```bash
-git clone https://github.com/like-tbmost/workbuddy-checkin-qinglong.git
-cd workbuddy-checkin-qinglong
-# 填好凭据后（见「二、2 配置凭据」）
-sh scripts/wbd_score_daily.sh
-```
+**Q2：`--check` 报「未找到本机 WorkBuddy 登录态文件」？**
+本机没登录 WorkBuddy 客户端，或客户端版本较新换了登录态路径。先在客户端登录一次；仍找不到可在 `.env` 加 `WORKBUDDY_PROCESS_NAMES=workbuddy.exe,workbuddy-app.exe`（一般无需，已自动发现）。
+
+**Q3：`--check` 报「accessToken 已过期」？**
+在客户端重新登录一次，再跑同步。
+
+**Q4：全自动推送报「青龙登录失败」？**
+核对 `.env` 里 `QL_URL` / `QL_USER` / `QL_PASS`；确认本机浏览器能打开青龙地址；地址别带多余斜杠。
+
+**Q5：推送显示「上传 payload 失败」或同步结果 `ok:false`？**
+核对 `QL_SCRIPTS_DIR` 是否等于你青龙上的实际 scripts 目录路径。青龙仓库目录名可能不是 `workbuddy-checkin-qinglong`，按实际改。
+
+**Q6：Server 酱没收到推送？**
+确认青龙环境变量 `SERVERCHAN_SENDKEY` 已填且有效；当日发送条数可能超限（测试时多次触发容易撞限额），次日恢复。
+
+**Q7：能不能完全不装本机工具？**
+可以，但要手动维护令牌（见第三章通道 B/C），且 refresh token 通道容易 12153 失效。想要稳定自动，建议按本文用本机工具。
 
 ---
 

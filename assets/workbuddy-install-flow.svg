@@ -1,0 +1,43 @@
+<svg viewBox="0 0 680 730" width="100%" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>用 WorkBuddy 一句话安装签到项目的操作画面示意</title>
+<desc>上方是用户把提示词发给 WorkBuddy，下方是 WorkBuddy 按 README 逐项完成部署并给出签到成功的验收结果。</desc>
+
+<rect x="20" y="16" width="640" height="698" rx="16" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="20" y="16" width="640" height="52" rx="16" fill="#f3f4f6"/>
+<rect x="20" y="52" width="640" height="16" fill="#f3f4f6"/>
+<line x1="20" y1="68" x2="660" y2="68" stroke="#e5e7eb" stroke-width="1"/>
+<circle cx="48" cy="42" r="6" fill="#f87171"/>
+<circle cx="70" cy="42" r="6" fill="#fbbf24"/>
+<circle cx="92" cy="42" r="6" fill="#34d399"/>
+<text x="120" y="48" font-family="sans-serif" font-size="15" fill="#374151">WorkBuddy · 一句话自动部署</text>
+
+<rect x="44" y="88" width="592" height="232" rx="12" fill="#dbeafe" stroke="#93c5fd" stroke-width="1"/>
+<text x="60" y="114" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1e3a8a">你（复制下面的提示词发给我）</text>
+<text x="60" y="142" font-family="sans-serif" font-size="12.5" fill="#1e3a8a">请帮我在青龙面板部署 WorkBuddy 加油站签到项目。</text>
+<text x="60" y="168" font-family="sans-serif" font-size="12.5" fill="#1e3a8a">仓库：https://github.com/like-tbmost/workbuddy-checkin-qinglong</text>
+<text x="60" y="194" font-family="sans-serif" font-size="12.5" fill="#1e3a8a">我的青龙：http://192.168.1.10:5700  账号：your_user  密码：your_pass</text>
+<text x="60" y="220" font-family="sans-serif" font-size="12.5" fill="#1e3a8a">Server酱 sendkey（可选）：your_sendkey</text>
+<text x="60" y="246" font-family="sans-serif" font-size="12.5" fill="#1e3a8a">按 README 做：导入仓库 → 建签到任务 → 配推送 → 本机配 .env</text>
+<text x="60" y="272" font-family="sans-serif" font-size="12.5" fill="#1e3a8a">→ 验证令牌 → 设每天定时 → 验收。令牌账密不要外传。</text>
+<text x="60" y="300" font-family="sans-serif" font-size="11" fill="#3b82f6">（把上面带 your_ 的占位换成你自己的信息）</text>
+
+<text x="44" y="356" font-family="sans-serif" font-size="14" fill="#374151">WorkBuddy：收到，我按 README 逐项完成：</text>
+
+<g transform="translate(60,382)"><circle cx="0" cy="0" r="10" fill="#16a34a"/><path d="M-4 0 L-1 3 L5 -4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="82" y="387" font-family="sans-serif" font-size="13" fill="#374151">青龙新建仓库并导入脚本</text>
+<g transform="translate(60,416)"><circle cx="0" cy="0" r="10" fill="#16a34a"/><path d="M-4 0 L-1 3 L5 -4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="82" y="421" font-family="sans-serif" font-size="13" fill="#374151">建签到主任务（每天 09:30）</text>
+<g transform="translate(60,450)"><circle cx="0" cy="0" r="10" fill="#16a34a"/><path d="M-4 0 L-1 3 L5 -4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="82" y="455" font-family="sans-serif" font-size="13" fill="#374151">配置 Server 酱推送</text>
+<g transform="translate(60,484)"><circle cx="0" cy="0" r="10" fill="#16a34a"/><path d="M-4 0 L-1 3 L5 -4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="82" y="489" font-family="sans-serif" font-size="13" fill="#374151">本机克隆仓库、生成 local/.env</text>
+<g transform="translate(60,518)"><circle cx="0" cy="0" r="10" fill="#16a34a"/><path d="M-4 0 L-1 3 L5 -4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="82" y="523" font-family="sans-serif" font-size="13" fill="#374151">--check 验证令牌 + 全自动推送成功</text>
+<g transform="translate(60,552)"><circle cx="0" cy="0" r="10" fill="#16a34a"/><path d="M-4 0 L-1 3 L5 -4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="82" y="557" font-family="sans-serif" font-size="13" fill="#374151">设本机每天定时 + 青龙验收</text>
+
+<rect x="44" y="596" width="592" height="56" rx="10" fill="#dcfce7" stroke="#86efac" stroke-width="1"/>
+<text x="340" y="631" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="#166534">[RESULT] 签到成功 · 令牌守卫通过</text>
+
+<text x="340" y="688" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#9ca3af">示意图：把提示词发给 WorkBuddy，它读完 README 后自动完成部署</text>
+</svg>

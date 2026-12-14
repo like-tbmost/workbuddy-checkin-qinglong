@@ -7,9 +7,17 @@ notify_config.json
 config.json
 *.token
 *.bak.*
+.env
+.env.*
+
+# 本机导出工具的产物（含真实令牌，绝不提交）
+local/export_at.log
+local/at_payload.json
+local/*.log
 
 # 示例文件例外（占位符，可入库）
 !config/*.example.json
+!local/.env.example
 
 # Python 运行产物
 __pycache__/

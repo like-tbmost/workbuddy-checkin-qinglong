@@ -52,6 +52,9 @@
 │   ├── checkin-rt.example.json       # 长效令牌凭据占位示例
 │   ├── at_payload.example.json       # accessToken 上传占位示例
 │   └── serverchan.example.json       # Server 酱 sendkey 占位示例
+├── local/                            # 【本机运行】accessToken 自动导出/同步工具
+│   ├── export_at.py                  # 解密本机 at 并推送到你的青龙
+│   └── .env.example                  # 青龙地址/账号/密码等变量占位示例
 └── scripts/
     ├── wbd_score_daily.sh            # 签到主流程（自身目录定位）
     ├── buddy_station.py              # 签到/旅行核心技能
@@ -171,7 +174,7 @@ refresh token 是**轮换式**的——客户端每次后台刷新都会作废�
 当 refresh token 因客户端重登而轮换失效时，用本任务把本机导出的最新 accessToken 推送到青龙并合并进凭据文件。
 
 **工作流**：
-1. 本机（Windows）定时解密客户端登录态，导出最新 at 成 `at_payload.json`，上传到青龙（如 `/ql/data/scripts/at_payload.json/at_payload.json`）；
+1. 本机定时解密客户端登录态，导出最新 at 成 `at_payload.json` 并上传到青龙——推荐直接用「五、本机自动同步 token」的 `local/export_at.py` 全自动完成（它会自动上传并触发下方合并任务）；
 2. 青龙任务设置环境变量 `WORKBUDDY_AT_PAYLOAD` 指向该文件；
 3. 运行 `at_sync_deploy.sh`，它会调用 `at_sync.py` 把 `at`/`at_exp` 合并进 `checkin-rt.json`（保留 rt 兜底，绝不打印令牌）。
 
@@ -189,7 +192,72 @@ payload 格式见 `config/at_payload.example.json`：
 
 ---
 
-## 五、本地运行
+## 五、本机自动同步 token（推荐，最接近全自动体验）
+
+### 为什么青龙面板不能自己抓 token
+
+青龙一般跑在服务器 / NAS / Docker 里，上面**没有 WorkBuddy 桌面客户端**。而 accessToken 藏在
+「运行中的客户端登录态」里——5.6.2+ 起加密密钥（`atRestSecretKey`）只驻留在客户端进程内存中，
+必须在**装了客户端的本机**上才能解出来。所以抓 token 这一步只能在本机做，再推给你的青龙。
+
+`local/export_at.py` 就是干这件事的：它在本机解密出 at，通过青龙 API 推送到你自己的面板，
+再触发青龙端的合并任务。解密直接复用仓库自带的 `scripts/buddy_station.py`（支持 Windows
+DPAPI / macOS Keychain / CDP / 进程内存扫描，`workbuddy` / `codebuddy` 进程名自动发现）。
+
+### 1. 配置你自己的青龙信息
+
+复制 `local/.env.example` 为 `.env` 并填入**你自己的**信息，或直接设成系统环境变量：
+
+| 变量 | 是否必填 | 说明 |
+| --- | --- | --- |
+| `QL_URL` | 自动推送必填 | 你的青龙地址，如 `http://192.168.1.10:5700` |
+| `QL_USER` | 自动推送必填 | 你的青龙账号 |
+| `QL_PASS` | 自动推送必填 | 你的青龙密码 |
+| `QL_SCRIPTS_DIR` | 否 | 青龙上本仓库 `scripts` 目录，默认 `/ql/data/scripts/workbuddy-checkin-qinglong/scripts` |
+| `QL_DEPLOY_CRON_NAME` | 否 | 部署用临时任务名，默认 `_WB_at_sync_deploy` |
+| `WORKBUDDY_PAYLOAD_OUT` | 否 | 本机 payload 落点，默认脚本同目录 |
+
+> 青龙账号密码只从环境变量读取，脚本不写入任何文件、不打印令牌明文。`.env` 已被 `.gitignore` 屏蔽。
+
+### 2. 三种运行方式
+
+在本机客户端**保持登录**的状态下：
+
+```bash
+# 全自动：解密 at -> 推送你的青龙 -> 触发合并（推荐）
+python3 local/export_at.py
+
+# 只检查本机令牌有效性（不推送、不写文件，先看剩余天数）
+python3 local/export_at.py --check
+
+# 只导出 payload 到本地，手动上传到青龙（不想把青龙密码交给脚本时用）
+python3 local/export_at.py --payload-only
+```
+
+Windows 若 `python3` 不可用，换成 `py -3` 或 `python`。
+
+### 3. 设为每天定时运行
+
+at 有效期约 28 天，建议每天同步一次（滚动续期）。
+
+- **Windows · 任务计划程序**：新建基本任务，每天触发，操作为「启动程序」：
+  - 程序：`python.exe`（你的 Python 路径）
+  - 参数：`C:\path\to\workbuddy-checkin-qinglong\local\export_at.py`
+  - 起始目录：`C:\path\to\workbuddy-checkin-qinglong`
+  - 环境变量在任务里或用系统环境变量配置 `QL_URL` / `QL_USER` / `QL_PASS`
+- **Linux / macOS · cron**：
+  ```sh
+  15 9 * * * cd /path/to/workbuddy-checkin-qinglong && \
+    QL_URL=http://your_host:5700 QL_USER=your_user QL_PASS=your_pass \
+    python3 local/export_at.py >> local/export_at.log 2>&1
+  ```
+
+然后青龙端「四、at 同步任务」会在 payload 更新后把 at 合并进凭据文件。
+日志 `local/export_at.log` 只记录状态和剩余天数，不含令牌明文。
+
+---
+
+## 六、本地运行
 
 环境：**Python 3.8+**，仅用标准库。
 
